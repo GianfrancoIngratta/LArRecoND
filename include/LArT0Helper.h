@@ -33,11 +33,24 @@ public:
      */
     static float GetMedianTime(const pandora::CaloHitList &inputCaloHitList);
 
+    /**
+     *  @brief  Return calohits t0 peaks along with their counts (peak t0 <---> hits count)
+     *
+     *  @param  inputCaloHitList the list of input CaloHits
+     *  @param  ticksWindow time window used to group hits into a t0 peak
+     *
+     *  @return map t0 <---> hits count
+     */
+    static std::map<float, int> GetT0peaksMap(const pandora::CaloHitList &inputCaloHitList, const float ticksWindow = m_ticks2ns);
+
+private:
+    static constexpr float m_ticks2ns = 16.f; ///< ticks to ns conversion
+
 };
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
-float LArT0Helper::GetMedianTime(const pandora::CaloHitList &inputCaloHitList)
+inline float LArT0Helper::GetMedianTime(const pandora::CaloHitList &inputCaloHitList)
 {
   std::vector<float> times;
 
@@ -74,6 +87,41 @@ float LArT0Helper::GetMedianTime(const pandora::CaloHitList &inputCaloHitList)
   return -1.f;
 }
 
+//------------------------------------------------------------------------------------------------------------------------------------------
+inline std::map<float, int> LArT0Helper::GetT0peaksMap(const pandora::CaloHitList &inputCaloHitList, const float ticksWindow)
+{
+    std::vector<float> times;
+    times.reserve(inputCaloHitList.size());
+
+    for (const pandora::CaloHit *const pCaloHit : inputCaloHitList)
+        times.push_back(pCaloHit->GetTime());
+
+    if (times.empty())
+    {
+        std::cerr << "Empty calo hit list being used in t0 helper." << std::endl;
+        return {{-1.f, 0}};
+    }
+
+    std::sort(times.begin(), times.end());
+
+    std::map<float, int> t0peaksMap;
+
+    float peakT0 = times.front();   // key of the current peak = its first (lowest) time
+    t0peaksMap.emplace(peakT0, 0);
+
+    for (const float t0 : times)
+    {
+        if (std::fabs(t0 - peakT0) >= ticksWindow)
+        {
+            peakT0 = t0;            // start a new peak
+            t0peaksMap.emplace(peakT0, 0);
+        }
+
+        ++t0peaksMap[peakT0];
+    }
+
+    return t0peaksMap;
+}
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 } // namespace lar_content
