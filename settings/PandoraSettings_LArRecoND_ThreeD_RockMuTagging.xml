@@ -20,6 +20,7 @@
         <SlicingSettingsFile>PandoraSettings_Slicing_ThreeD.xml</SlicingSettingsFile>
         <ShouldRunRockMus_Xworkers>true</ShouldRunRockMus_Xworkers>
         <TagRockMuons>true</TagRockMuons>
+        <UseTimeInRockmu>true</UseTimeInRockmu>
         <StitchingTools>
           <tool type = "LArStitchingCosmicRayMerging">
             <ThreeDStitchingMode>true</ThreeDStitchingMode>

@@ -11,6 +11,7 @@
 #include "Pandora/AlgorithmHeaders.h"
 
 #include "LArNDContent.h"
+#include "LArT0Helper.h"
 #include "MasterThreeDAlgorithm.h"
 
 #include "larpandoracontent/LArContent.h"
@@ -39,7 +40,8 @@ namespace lar_content
 
 MasterThreeDAlgorithm::MasterThreeDAlgorithm() :
     m_shouldRunRockMus_Xworkers(false),
-    m_tagRockMuons(false)
+    m_tagRockMuons(false),
+    m_useTimeInRockmu(false)
 {
 }
 
@@ -75,6 +77,9 @@ StatusCode MasterThreeDAlgorithm::Run()
     {
         PfoList clearCosmicRayPfos, ambiguousPfos;
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->TagCosmicRayPfos(stitchedPfosToX0Map, clearCosmicRayPfos, ambiguousPfos));
+
+        if (m_useTimeInRockmu)
+          PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->CleanRockmuOutOfTimeHits(clearCosmicRayPfos, ambiguousPfos));
 
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->RunCosmicRayHitRemoval(ambiguousPfos));
     }
@@ -135,6 +140,41 @@ StatusCode MasterThreeDAlgorithm::TagCosmicRayPfos(const PfoToFloatMap &stitched
 
     return STATUS_CODE_SUCCESS;
 }
+
+//------------------------------------------------------------------------------------------------------------------------------------------
+
+StatusCode MasterThreeDAlgorithm::CleanRockmuOutOfTimeHits(PfoList &clearCosmicRayPfos, PfoList &ambiguousPfos) const
+{
+    std::map<const Pfo *, std::map<float, int>> pfoToT0peaks;
+    LArT0Helper tHelper;
+
+    std::cout << "clear cosmic pfos \n";
+    for (const Pfo *const pPfo : clearCosmicRayPfos)
+    {
+        CaloHitList caloHitList3D;
+        LArPfoHelper::GetCaloHits(pPfo, TPC_3D, caloHitList3D);
+        pfoToT0peaks.emplace(pPfo, tHelper.GetT0peaksMap(caloHitList3D));
+    }
+
+    std::cout << "ambiguous pfos \n";
+    for (const Pfo *const pPfo : ambiguousPfos)
+    {
+        CaloHitList caloHitList3D;
+        LArPfoHelper::GetCaloHits(pPfo, TPC_3D, caloHitList3D);
+        pfoToT0peaks.emplace(pPfo, tHelper.GetT0peaksMap(caloHitList3D));
+    }
+
+    for (const auto &[pPfo, t0peaksMap] : pfoToT0peaks)
+    {
+        std::cout << "Pfo " << pPfo << " (" << t0peaksMap.size() << " t0 peaks):" << std::endl;
+
+        for (const auto &[t0, nHits] : t0peaksMap)
+         std::cout << "    t0 = " << t0 << "  nHits = " << nHits << std::endl;
+    }
+
+    return STATUS_CODE_SUCCESS;
+}
+
 //------------------------------------------------------------------------------------------------------------------------------------------
 
 StatusCode MasterThreeDAlgorithm::RunCosmicRayReconstruction(const VolumeIdToHitListMap &volumeIdToHitListMap) const
@@ -635,6 +675,7 @@ StatusCode MasterThreeDAlgorithm::ReadSettings(const pandora::TiXmlHandle xmlHan
         XmlHelper::ReadValue(xmlHandle, "ShouldRunRockMus_Xworkers", m_shouldRunRockMus_Xworkers));
 
     PANDORA_RETURN_RESULT_IF_AND_IF(STATUS_CODE_SUCCESS, STATUS_CODE_NOT_FOUND, !=, XmlHelper::ReadValue(xmlHandle, "TagRockMuons", m_tagRockMuons));
+    PANDORA_RETURN_RESULT_IF_AND_IF(STATUS_CODE_SUCCESS, STATUS_CODE_NOT_FOUND, !=, XmlHelper::ReadValue(xmlHandle, "UseTimeInRockmu", m_useTimeInRockmu));
 
     if (m_shouldRunCosmicHitRemoval)
     {

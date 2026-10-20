@@ -58,6 +58,14 @@ protected:
         const PfoToFloatMap &stitchedPfosToX0Map, pandora::PfoList &clearCosmicRayPfos, pandora::PfoList &ambiguousPfos) const override;
 
     /**
+     *  @brief Clean rock muon hits with inconsitent times 
+     *
+     *  @param  clearCosmicRayPfos to receive the list of clear cosmic-ray pfos
+     *  @param  ambiguousPfos to receive the list of ambiguous cosmic-ray pfos for further analysis
+     */
+    pandora::StatusCode CleanRockmuOutOfTimeHits(pandora::PfoList &clearCosmicRayPfos, pandora::PfoList &ambiguousPfos) const;
+
+    /**
      *  @brief  Run cosmic-ray hit removal, freeing hits in ambiguous pfos for further processing
      *
      *  @param  ambiguousPfos the list of ambiguous cosmic-ray pfos
@@ -133,6 +141,7 @@ protected:
 
     bool m_shouldRunRockMus_Xworkers;                      ///< Whether to run rock muons reconstruction using a columnar X worker
     bool m_tagRockMuons;                                   ///< bool to activate tagging of rock muons
+    bool m_useTimeInRockmu;                                ///< bool to activate the use of time in the rock muon tagging
     RockMuonTaggingToolVector m_rockMuonTaggingToolVector; ///< The cosmic-ray tagging tool vector
     WorkerToLArTPCMap m_workerToLArTPCMap;                 ///< mapping between worker instances and LArTPCs
 };
