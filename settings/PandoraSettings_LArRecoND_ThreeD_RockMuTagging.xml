@@ -21,6 +21,7 @@
         <ShouldRunRockMus_Xworkers>true</ShouldRunRockMus_Xworkers>
         <TagRockMuons>true</TagRockMuons>
         <UseTimeInRockmu>true</UseTimeInRockmu>
+        <JsonOutputFile>pfos_info.json</JsonOutputFile>
         <StitchingTools>
           <tool type = "LArStitchingCosmicRayMerging">
             <ThreeDStitchingMode>true</ThreeDStitchingMode>

@@ -28,6 +28,8 @@
 #include "larpandoracontent/LArPlugins/LArRotationalTransformationPlugin.h"
 
 #include "larpandoracontent/LArUtility/PfoMopUpBaseAlgorithm.h"
+#include <iostream>
+#include <iterator>
 
 #ifdef LIBTORCH_DL
 #include "larpandoradlcontent/LArDLContent.h"
@@ -41,7 +43,9 @@ namespace lar_content
 MasterThreeDAlgorithm::MasterThreeDAlgorithm() :
     m_shouldRunRockMus_Xworkers(false),
     m_tagRockMuons(false),
-    m_useTimeInRockmu(false)
+    m_useTimeInRockmu(false),
+    m_jsonOutputFile(""),
+    m_eventCounter(0)
 {
 }
 
@@ -79,7 +83,17 @@ StatusCode MasterThreeDAlgorithm::Run()
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->TagCosmicRayPfos(stitchedPfosToX0Map, clearCosmicRayPfos, ambiguousPfos));
 
         if (m_useTimeInRockmu)
+        {
+          if (!m_jsonOutputFile.empty())
+          {
+            std::ofstream jsonFile(m_jsonOutputFile, std::ios::app);
+            if (!jsonFile.is_open())
+              return STATUS_CODE_FAILURE;
+            PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->PrintPfosInfo(clearCosmicRayPfos, "clearCosmicRayPfos", jsonFile));
+            PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->PrintPfosInfo(ambiguousPfos, "ambiguousPfos", jsonFile));
+          }
           PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->CleanRockmuOutOfTimeHits(clearCosmicRayPfos, ambiguousPfos));
+        }
 
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->RunCosmicRayHitRemoval(ambiguousPfos));
     }
@@ -93,6 +107,8 @@ StatusCode MasterThreeDAlgorithm::Run()
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->RunSliceReconstruction(sliceVector, nuSliceHypotheses, crSliceHypotheses));
         PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, this->SelectBestSliceHypotheses(nuSliceHypotheses, crSliceHypotheses));
     }
+    
+    ++m_eventCounter;
 
     return STATUS_CODE_SUCCESS;
 }
@@ -143,12 +159,126 @@ StatusCode MasterThreeDAlgorithm::TagCosmicRayPfos(const PfoToFloatMap &stitched
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
+StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const std::string LIST_NAME, std::ostream &out) const
+{
+
+  if (pfoList.empty())
+    return STATUS_CODE_SUCCESS;
+
+  for (const Pfo *const pPfo : pfoList)
+  {
+    CaloHitList caloHitList3D;
+    LArPfoHelper::GetCaloHits(pPfo, TPC_3D, caloHitList3D);
+
+    // const PfoList daughterPfos(pPfo->GetDaughterPfoList());
+
+    int isClearCosmic = -999;
+
+    try {
+          isClearCosmic = static_cast<int>(pPfo->GetPropertiesMap().at("IsClearCosmic"));
+      } catch (const std::out_of_range &) {
+          // Key not found: keep default value (0)
+      }
+      
+      // > 1 true MC particle may contribute to this reco pfo -> consider
+      // the one that has contributed the most to the pfo hits
+      // pandora::Uid mc_particle_uid = GetPfo_mc_unique_uid(pPfo);
+
+      // auto const clusterList = pPfo->GetClusterList();
+      // if (clusterList.size()>0)
+      //   std::cout << "cluster list size " << clusterList.size() << "\n";
+
+      for (const auto& hit : caloHitList3D)
+      {
+        const MCParticle *maxContrib = nullptr;
+        float maxContrib_val = 0.;
+        auto map = hit->GetMCParticleWeightMap();
+
+        for(auto const &[this_mc, contrib] : map)
+        {
+          if(maxContrib_val < contrib)
+          {
+            maxContrib = this_mc;
+            maxContrib_val = contrib;
+          }
+        }
+        // at the end of this loop we know the mc particle
+        // that constribuited the most to this hit and 
+        // store its relevant info
+        
+        long max_contrib_uid = 0;
+        int max_contrib_pdg = 0;
+        long  nu_uid = 0;
+        int   nu_pdg = 0;
+        float nu_vtxX = 0.f, nu_vtxY = 0.f, nu_vtxZ = 0.f;
+
+        if(maxContrib)
+        {
+          max_contrib_uid = reinterpret_cast<intptr_t>(maxContrib->GetUid());
+          max_contrib_pdg = maxContrib->GetParticleId();
+
+          const MCParticle *pCurrent = maxContrib;
+          const MCParticle *pNu = nullptr;
+
+          while(pCurrent)
+          {
+            const MCParticleList &parents = pCurrent->GetParentList();
+            if (parents.empty()) // no more parents to check
+              break;
+
+            pCurrent = parents.front();
+            const int pdg = pCurrent->GetParticleId();
+            if (14 == abs(pdg) || 12 == abs(pdg)) // neutrino has been found
+            {
+              pNu = pCurrent;
+              break;
+            }
+          }
+
+          if (pNu) // if neutrino found save its info
+          {
+            nu_pdg = pNu->GetParticleId();
+            nu_uid = reinterpret_cast<intptr_t>(pNu->GetUid());
+            const CartesianVector vtx = pNu->GetVertex();
+            nu_vtxX = vtx.GetX();
+            nu_vtxY = vtx.GetY();
+            nu_vtxZ = vtx.GetZ();
+          }else{
+            std::cout << "neutrino not found \n";
+            std::cout << "last pdg is " << pCurrent -> GetParticleId() << "\n";
+          }
+
+        }
+
+        out
+          << "{ \"event\" : " << m_eventCounter
+          << ", \"pfoListName\" : \"" << LIST_NAME << "\""
+          << ", \"pfo\" : " << "\"" << pPfo << "\""
+          << ", \"isClearCosmic\" : " << "\"" << isClearCosmic << "\""
+          << ", \"CaloHitX\" : " << hit->GetPositionVector().GetX()
+          << ", \"CaloHitY\" : " << hit->GetPositionVector().GetY()
+          << ", \"CaloHitZ\" : " << hit->GetPositionVector().GetZ()
+          << ", \"CaloHitT\" : " << hit->GetTime()
+          << ", \"max_contrib_uid\" : " << max_contrib_uid // mc truth
+          << ", \"max_contrib_pdg\" : " << max_contrib_pdg // mc truth
+          << ", \"nu_uid\" : " << nu_uid // mc truth
+          << ", \"nu_pdg\" : " << nu_pdg // mc truth
+          << ", \"nu_vtxX\" : " << nu_vtxX // mc truth
+          << ", \"nu_vtxY\" : " << nu_vtxY // mc truth
+          << ", \"nu_vtxZ\" : " << nu_vtxZ // mc truth
+          << "}\n";
+      }
+  }
+
+  return STATUS_CODE_SUCCESS;
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------
 StatusCode MasterThreeDAlgorithm::CleanRockmuOutOfTimeHits(PfoList &clearCosmicRayPfos, PfoList &ambiguousPfos) const
 {
     std::map<const Pfo *, std::map<float, int>> pfoToT0peaks;
     LArT0Helper tHelper;
 
-    std::cout << "clear cosmic pfos \n";
     for (const Pfo *const pPfo : clearCosmicRayPfos)
     {
         CaloHitList caloHitList3D;
@@ -156,20 +286,11 @@ StatusCode MasterThreeDAlgorithm::CleanRockmuOutOfTimeHits(PfoList &clearCosmicR
         pfoToT0peaks.emplace(pPfo, tHelper.GetT0peaksMap(caloHitList3D));
     }
 
-    std::cout << "ambiguous pfos \n";
     for (const Pfo *const pPfo : ambiguousPfos)
     {
         CaloHitList caloHitList3D;
         LArPfoHelper::GetCaloHits(pPfo, TPC_3D, caloHitList3D);
         pfoToT0peaks.emplace(pPfo, tHelper.GetT0peaksMap(caloHitList3D));
-    }
-
-    for (const auto &[pPfo, t0peaksMap] : pfoToT0peaks)
-    {
-        std::cout << "Pfo " << pPfo << " (" << t0peaksMap.size() << " t0 peaks):" << std::endl;
-
-        for (const auto &[t0, nHits] : t0peaksMap)
-         std::cout << "    t0 = " << t0 << "  nHits = " << nHits << std::endl;
     }
 
     return STATUS_CODE_SUCCESS;
@@ -676,6 +797,7 @@ StatusCode MasterThreeDAlgorithm::ReadSettings(const pandora::TiXmlHandle xmlHan
 
     PANDORA_RETURN_RESULT_IF_AND_IF(STATUS_CODE_SUCCESS, STATUS_CODE_NOT_FOUND, !=, XmlHelper::ReadValue(xmlHandle, "TagRockMuons", m_tagRockMuons));
     PANDORA_RETURN_RESULT_IF_AND_IF(STATUS_CODE_SUCCESS, STATUS_CODE_NOT_FOUND, !=, XmlHelper::ReadValue(xmlHandle, "UseTimeInRockmu", m_useTimeInRockmu));
+    PANDORA_RETURN_RESULT_IF_AND_IF(STATUS_CODE_SUCCESS, STATUS_CODE_NOT_FOUND, !=, XmlHelper::ReadValue(xmlHandle, "JsonOutputFile", m_jsonOutputFile));
 
     if (m_shouldRunCosmicHitRemoval)
     {

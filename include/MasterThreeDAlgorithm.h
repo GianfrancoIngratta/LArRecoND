@@ -18,6 +18,7 @@
 #include "RockMuonTaggingTool.h"
 
 #include <unordered_map>
+#include <fstream>
 
 namespace lar_content
 {
@@ -56,6 +57,8 @@ protected:
      */
     pandora::StatusCode TagCosmicRayPfos(
         const PfoToFloatMap &stitchedPfosToX0Map, pandora::PfoList &clearCosmicRayPfos, pandora::PfoList &ambiguousPfos) const override;
+
+    pandora::StatusCode PrintPfosInfo(const pandora::PfoList &pfoList, const std::string LIST_NAME, std::ostream &out) const;
 
     /**
      *  @brief Clean rock muon hits with inconsitent times 
@@ -144,6 +147,8 @@ protected:
     bool m_useTimeInRockmu;                                ///< bool to activate the use of time in the rock muon tagging
     RockMuonTaggingToolVector m_rockMuonTaggingToolVector; ///< The cosmic-ray tagging tool vector
     WorkerToLArTPCMap m_workerToLArTPCMap;                 ///< mapping between worker instances and LArTPCs
+    std::string m_jsonOutputFile;
+    int m_eventCounter;
 };
 
 } // namespace lar_content
