@@ -18,6 +18,7 @@
 #include "TFile.h"
 #include "TTree.h"
 #include <algorithm>
+#include <vector>
 
 using namespace pandora;
 
@@ -189,6 +190,8 @@ void HierarchyAnalysisAlgorithm::EventAnalysisOutput(const LArHierarchyHelper::M
     IntVector sliceIdVect, clusterIdVect, n3DHitsVect, nUHitsVect, nVHitsVect, nWHitsVect;
     // Cluster isShower, isRecoPrimary & reco PDG hypothesis, as well as the track score
     IntVector isShowerVect, isClearRockOrCosmicVect, isRecoPrimaryVect, recoPDGVect;
+    FloatVector endPoint1_xVect, endPoint1_yVect, endPoint1_zVect;
+    FloatVector endPoint2_xVect, endPoint2_yVect, endPoint2_zVect;
     FloatVector trackScoreVect;
     // Reco neutrino vertex
     FloatVector nuVtxXVect, nuVtxYVect, nuVtxZVect;
@@ -350,6 +353,16 @@ void HierarchyAnalysisAlgorithm::EventAnalysisOutput(const LArHierarchyHelper::M
                 auto it = props.find("IsClearCosmic");
                 const int isClearRockOrCosmic = (it != props.end()) ? it->second : 0;
                 isClearRockOrCosmicVect.emplace_back(isClearRockOrCosmic);
+
+                // rockmus endpoints (inner/outer vertex from sliding fit)
+                std::vector<std::string> names = {"endPoint1_x", "endPoint1_y", "endPoint1_z", "endPoint2_x", "endPoint2_y", "endPoint2_z"};
+                std::vector<FloatVector*> vects = {&endPoint1_xVect, &endPoint1_yVect, &endPoint1_zVect, &endPoint2_xVect, &endPoint2_yVect, &endPoint2_zVect};
+                for (size_t i = 0; i < names.size(); ++i)
+                {
+                    auto it_ = props.find(names[i]);
+                    const float value = (it_ != props.end()) ? it_->second : 0.f;
+                    vects[i]->emplace_back(value);
+                }
 
                 // Set reco PDG hypothesis, e.g track = muon, shower = electron.
                 // Since all PFOs are tracks for now, this will always be muon
@@ -548,6 +561,12 @@ void HierarchyAnalysisAlgorithm::EventAnalysisOutput(const LArHierarchyHelper::M
     PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "nWHits", &nWHitsVect));
     PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "isShower", &isShowerVect));
     PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "isClearRockOrCosmic", &isClearRockOrCosmicVect));
+    PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "endPoint1_x", &endPoint1_xVect));
+    PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "endPoint1_y", &endPoint1_yVect));
+    PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "endPoint1_z", &endPoint1_zVect));
+    PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "endPoint2_x", &endPoint2_xVect));
+    PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "endPoint2_y", &endPoint2_yVect));
+    PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "endPoint2_z", &endPoint2_zVect));
     PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "trackScore", &trackScoreVect));
     PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "recoPDG", &recoPDGVect));
     PANDORA_MONITORING_API(SetTreeVariable(this->GetPandora(), m_analysisTreeName.c_str(), "isRecoPrimary", &isRecoPrimaryVect));

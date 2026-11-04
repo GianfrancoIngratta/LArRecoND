@@ -9,6 +9,9 @@
 #include "Pandora/AlgorithmHeaders.h"
 
 #include "larpandoracontent/LArControlFlow/CosmicRayTaggingTool.h"
+#include "larpandoracontent/LArHelpers/LArGeometryHelper.h"
+#include "larpandoracontent/LArHelpers/LArPfoHelper.h"
+#include "larpandoracontent/LArObjects/LArPointingCluster.h"
 #include <memory>
 
 #include "RockMuonTaggingTool.h"
@@ -53,7 +56,7 @@ bool RockMuonTaggingTool::CheckIfThroughgoing(const CRCandidate &candidate) cons
 }
 
 //----------------------------------------------------- -------------------------------------------------------------------------------------
-void RockMuonTaggingTool::FindAmbiguousPfos(const PfoList &parentCosmicRayPfos, PfoList &ambiguousPfos, const MasterAlgorithm *const /*pAlgorithm*/)
+void RockMuonTaggingTool::FindAmbiguousPfos(const PfoList &parentCosmicRayPfos, PfoList &ambiguousPfos, const MasterAlgorithm *const pAlgorithm)
 {
     if (this->GetPandora().GetSettings()->ShouldDisplayAlgorithmInfo())
         std::cout << "----> Running Algorithm Tool: " << this->GetInstanceName() << ", " << this->GetType() << std::endl;
@@ -111,6 +114,28 @@ void RockMuonTaggingTool::FindAmbiguousPfos(const PfoList &parentCosmicRayPfos, 
         else
         {
             nof_tagged_rockmus++;
+
+	    // store the rockmu info 
+	    PandoraContentApi::ParticleFlowObject::Metadata metadata;
+	    metadata.m_propertiesToAdd["endPoint1_x"] = candidate.m_endPoint1.GetX();
+            metadata.m_propertiesToAdd["endPoint1_y"] = candidate.m_endPoint1.GetY();
+            metadata.m_propertiesToAdd["endPoint1_z"] = candidate.m_endPoint1.GetZ();
+            metadata.m_propertiesToAdd["endPoint2_x"] = candidate.m_endPoint2.GetX();
+            metadata.m_propertiesToAdd["endPoint2_y"] = candidate.m_endPoint2.GetY();
+            metadata.m_propertiesToAdd["endPoint2_z"] = candidate.m_endPoint2.GetZ();
+
+            std::cout << "endPoint1_z "<< candidate.m_endPoint1.GetZ() << "\n";
+
+	    const StatusCode sc = PandoraContentApi::ParticleFlowObject::AlterMetadata(*pAlgorithm, pPfo, metadata);
+  	    if (sc != STATUS_CODE_SUCCESS)
+      		std::cout << "RockMuonTaggingTool: AlterMetadata failed for a pfo, status " << sc << "\n"; 
+	    
+	    // ClusterList clusters3D;
+	    // LArPfoHelper::GetThreeDClusterList(pPfo, clusters3D);
+	    //
+	    // const LArPointingCluster pointingCluster(clusters3D.front());
+
+
         }
     }
 

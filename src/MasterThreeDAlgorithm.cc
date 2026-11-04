@@ -30,6 +30,7 @@
 #include "larpandoracontent/LArUtility/PfoMopUpBaseAlgorithm.h"
 #include <iostream>
 #include <iterator>
+#include <stdexcept>
 
 #ifdef LIBTORCH_DL
 #include "larpandoradlcontent/LArDLContent.h"
@@ -173,12 +174,23 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
     // const PfoList daughterPfos(pPfo->GetDaughterPfoList());
 
     int isClearCosmic = -999;
+    float endPoint1_x=0.f, endPoint1_y=0.f, endPoint1_z=0.f, endPoint2_x=0.f, endPoint2_y=0.f, endPoint2_z=0.f;
 
     try {
           isClearCosmic = static_cast<int>(pPfo->GetPropertiesMap().at("IsClearCosmic"));
       } catch (const std::out_of_range &) {
           // Key not found: keep default value (0)
       }
+
+    try {
+         endPoint1_x = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint1_x"));
+         endPoint1_y = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint1_y"));
+         endPoint1_z = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint1_z"));
+         endPoint2_x = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint2_x"));
+         endPoint2_y = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint2_y"));
+         endPoint2_z = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint2_z"));
+    } catch (const std::out_of_range &){
+    }
       
       // > 1 true MC particle may contribute to this reco pfo -> consider
       // the one that has contributed the most to the pfo hits
@@ -259,6 +271,12 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
           << ", \"CaloHitY\" : " << hit->GetPositionVector().GetY()
           << ", \"CaloHitZ\" : " << hit->GetPositionVector().GetZ()
           << ", \"CaloHitT\" : " << hit->GetTime()
+          << ", \"endPoint1_x\" : " << endPoint1_x 
+          << ", \"endPoint1_y\" : " << endPoint1_y
+          << ", \"endPoint1_z\" : " << endPoint1_z 
+          << ", \"endPoint2_x\" : " << endPoint2_x 
+          << ", \"endPoint2_y\" : " << endPoint2_y
+          << ", \"endPoint2_z\" : " << endPoint2_z
           << ", \"max_contrib_uid\" : " << max_contrib_uid // mc truth
           << ", \"max_contrib_pdg\" : " << max_contrib_pdg // mc truth
           << ", \"nu_uid\" : " << nu_uid // mc truth
