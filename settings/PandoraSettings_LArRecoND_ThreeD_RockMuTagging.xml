@@ -20,6 +20,7 @@
         <SlicingSettingsFile>PandoraSettings_Slicing_ThreeD.xml</SlicingSettingsFile>
         <ShouldRunRockMus_Xworkers>true</ShouldRunRockMus_Xworkers>
         <TagRockMuons>true</TagRockMuons>
+        <InTimeMaxX0>3</InTimeMaxX0>
         <UseTimeInRockmu>true</UseTimeInRockmu>
         <JsonOutputFile>pfos_info.json</JsonOutputFile>
         <StitchingTools>
@@ -35,6 +36,7 @@
         <CosmicRayTaggingTools>
             <tool type = "LArCosmicRayTagging">
 	      <CutMode>cautious</CutMode>
+	      <InTimeMaxX0>3</InTimeMaxX0>
 	    </tool>
         </CosmicRayTaggingTools>
 	<RockMuonTaggingTools>
