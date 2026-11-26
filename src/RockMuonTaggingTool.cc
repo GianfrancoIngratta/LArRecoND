@@ -111,11 +111,19 @@ void RockMuonTaggingTool::FindAmbiguousPfos(const PfoList &parentCosmicRayPfos, 
     // Filter out left over rock muons in the ambigious Pfos list....
     for (const ParticleFlowObject *const pPfo : parentCosmicRayPfos)
     {
+        // ClusterList clusters3D;
+        // LArPfoHelper::GetThreeDClusterList(pPfo, clusters3D);
+        //
+        // if (!clusters3D.empty() && (clusters3D.front()->GetNCaloHits() < 30))
+        // {
+        //
+        // }
+
         const CRCandidate candidate = CRCandidate(this->GetPandora(), pPfo, 0);
         // Note: 0 is a placeholder for pfoSliceId (unused in CheckIfThroughGoing).
         // CRCandidate is used (instead of pfo) because it runs sliding and gives track start/stop.
 
-        const bool is_throughgoing = this->CheckIfThroughgoing(candidate);
+        const bool is_throughgoing = (candidate.m_canFit) ? this->CheckIfThroughgoing(candidate) : false;
 
         if (!is_throughgoing)
         {
