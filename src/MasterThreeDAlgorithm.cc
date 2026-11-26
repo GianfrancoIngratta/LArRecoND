@@ -174,6 +174,7 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
     // const PfoList daughterPfos(pPfo->GetDaughterPfoList());
 
     int isClearCosmic = -999;
+    int tagging_reason = -999;
     float endPoint1_x=0.f, endPoint1_y=0.f, endPoint1_z=0.f, endPoint2_x=0.f, endPoint2_y=0.f, endPoint2_z=0.f;
 
     try {
@@ -181,6 +182,12 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
       } catch (const std::out_of_range &) {
           // Key not found: keep default value (0)
       }
+
+    try {
+      tagging_reason = static_cast<int>(pPfo->GetPropertiesMap().at("tagging_reason"));
+      if ((tagging_reason == -1) && (isClearCosmic == 1)) tagging_reason = 5;
+    } catch (const std::out_of_range &) {
+    }
 
     try {
          endPoint1_x = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint1_x"));
@@ -267,6 +274,7 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
           << ", \"pfoListName\" : \"" << LIST_NAME << "\""
           << ", \"pfo\" : " << "\"" << pPfo << "\""
           << ", \"isClearCosmic\" : " << "\"" << isClearCosmic << "\""
+          << ", \"tagging_reason\" : " << tagging_reason
           << ", \"CaloHitX\" : " << hit->GetPositionVector().GetX()
           << ", \"CaloHitY\" : " << hit->GetPositionVector().GetY()
           << ", \"CaloHitZ\" : " << hit->GetPositionVector().GetZ()
