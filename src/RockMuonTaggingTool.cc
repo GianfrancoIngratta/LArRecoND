@@ -13,6 +13,7 @@
 #include "larpandoracontent/LArHelpers/LArPfoHelper.h"
 #include "larpandoracontent/LArObjects/LArPointingCluster.h"
 #include <memory>
+#include <type_traits>
 
 #include "RockMuonTaggingTool.h"
 
@@ -118,6 +119,11 @@ void RockMuonTaggingTool::FindAmbiguousPfos(const PfoList &parentCosmicRayPfos, 
         // {
         //
         // }
+        if(pPfo->GetParentPfoList().empty()){
+          std::cout << "inside FindAmbiguousPfos and this is a pfo with no parents\n";
+        }else{
+          std::cout << "inside FindAmbiguousPfos and this is a pfo with parents\n";
+        }
 
         const CRCandidate candidate = CRCandidate(this->GetPandora(), pPfo, 0);
         // Note: 0 is a placeholder for pfoSliceId (unused in CheckIfThroughGoing).

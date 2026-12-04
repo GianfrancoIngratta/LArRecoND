@@ -57,7 +57,8 @@ protected:
      */
     pandora::StatusCode TagCosmicRayPfos(
         const PfoToFloatMap &stitchedPfosToX0Map, pandora::PfoList &clearCosmicRayPfos, pandora::PfoList &ambiguousPfos) const override;
-
+    
+    pandora::StatusCode PrintPfoInfo(const pandora::ParticleFlowObject *const pPfo, const pandora::ParticleFlowObject *const pParent, const std::string LIST_NAME, std::ostream &out) const;
     pandora::StatusCode PrintPfosInfo(const pandora::PfoList &pfoList, const std::string LIST_NAME, std::ostream &out) const;
 
     /**

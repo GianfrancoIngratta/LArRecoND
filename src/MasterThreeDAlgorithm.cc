@@ -121,6 +121,8 @@ StatusCode MasterThreeDAlgorithm::TagCosmicRayPfos(const PfoToFloatMap &stitched
     PfoList ambiguousPfos_wRock;
     PANDORA_RETURN_RESULT_IF(STATUS_CODE_SUCCESS, !=, MasterAlgorithm::TagCosmicRayPfos(stitchedPfosToX0Map, clearCosmicRayPfos, ambiguousPfos_wRock));
 
+    std::cout << "rock tagger - clearCosmicRayPfos size is " << clearCosmicRayPfos.size() << ", ambiguousPfos_wRock size is " << ambiguousPfos_wRock.size() << "\n";
+
     if (!m_tagRockMuons)
     {
         for (const Pfo *const pPfo : ambiguousPfos_wRock)
@@ -160,20 +162,12 @@ StatusCode MasterThreeDAlgorithm::TagCosmicRayPfos(const PfoToFloatMap &stitched
 
 //------------------------------------------------------------------------------------------------------------------------------------------
 
-StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const std::string LIST_NAME, std::ostream &out) const
+StatusCode MasterThreeDAlgorithm::PrintPfoInfo(const ParticleFlowObject *const pPfo, const ParticleFlowObject *const pParent, 
+    const std::string LIST_NAME, std::ostream &out) const
 {
-
-  if (pfoList.empty())
-    return STATUS_CODE_SUCCESS;
-
-  for (const Pfo *const pPfo : pfoList)
-  {
-    CaloHitList caloHitList3D;
-    LArPfoHelper::GetCaloHits(pPfo, TPC_3D, caloHitList3D);
-
-    // const PfoList daughterPfos(pPfo->GetDaughterPfoList());
-
+    // _____________________________ get pfos metadata info ____________________________________
     int isClearCosmic = -999;
+    int tagging_reason = -999;
     float endPoint1_x=0.f, endPoint1_y=0.f, endPoint1_z=0.f, endPoint2_x=0.f, endPoint2_y=0.f, endPoint2_z=0.f;
 
     try {
@@ -181,6 +175,12 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
       } catch (const std::out_of_range &) {
           // Key not found: keep default value (0)
       }
+
+    try {
+      tagging_reason = static_cast<int>(pPfo->GetPropertiesMap().at("tagging_reason"));
+      if (-1 == tagging_reason && 1 == isClearCosmic) tagging_reason = 5;
+    } catch (const std::out_of_range &){
+    }
 
     try {
          endPoint1_x = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint1_x"));
@@ -191,17 +191,13 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
          endPoint2_z = static_cast<float>(pPfo->GetPropertiesMap().at("endPoint2_z"));
     } catch (const std::out_of_range &){
     }
-      
-      // > 1 true MC particle may contribute to this reco pfo -> consider
-      // the one that has contributed the most to the pfo hits
-      // pandora::Uid mc_particle_uid = GetPfo_mc_unique_uid(pPfo);
+    // _____________________________ get pfos hit-level info _____________________________________
+    
+    CaloHitList caloHitList3D;
+    LArPfoHelper::GetCaloHits(pPfo, TPC_3D, caloHitList3D);
 
-      // auto const clusterList = pPfo->GetClusterList();
-      // if (clusterList.size()>0)
-      //   std::cout << "cluster list size " << clusterList.size() << "\n";
-
-      for (const auto& hit : caloHitList3D)
-      {
+    for (const auto& hit : caloHitList3D)
+    {
         const MCParticle *maxContrib = nullptr;
         float maxContrib_val = 0.;
         auto map = hit->GetMCParticleWeightMap();
@@ -266,7 +262,9 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
           << "{ \"event\" : " << m_eventCounter
           << ", \"pfoListName\" : \"" << LIST_NAME << "\""
           << ", \"pfo\" : " << "\"" << pPfo << "\""
+          << ", \"parent\" : " << "\"" << pParent << "\""
           << ", \"isClearCosmic\" : " << "\"" << isClearCosmic << "\""
+          << ", \"tagging_reason\" : " << tagging_reason
           << ", \"CaloHitX\" : " << hit->GetPositionVector().GetX()
           << ", \"CaloHitY\" : " << hit->GetPositionVector().GetY()
           << ", \"CaloHitZ\" : " << hit->GetPositionVector().GetZ()
@@ -286,6 +284,25 @@ StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const st
           << ", \"nu_vtxZ\" : " << nu_vtxZ // mc truth
           << "}\n";
       }
+      return STATUS_CODE_SUCCESS;
+
+}
+
+StatusCode MasterThreeDAlgorithm::PrintPfosInfo(const PfoList &pfoList, const std::string LIST_NAME, std::ostream &out) const
+{
+
+  if (pfoList.empty())
+    return STATUS_CODE_SUCCESS;
+
+  for (const Pfo *const pParent : pfoList)
+  {
+      // this->PrintPfoInfo(pParent, pParent, LIST_NAME, out);
+
+      PfoList daughters;
+      LArPfoHelper::GetAllDownstreamPfos(pParent, daughters); // this aready contains the parent pfo as well
+
+      for (const ParticleFlowObject *pDaughter : daughters)
+        PrintPfoInfo(pDaughter, pParent, LIST_NAME, out);
   }
 
   return STATUS_CODE_SUCCESS;
