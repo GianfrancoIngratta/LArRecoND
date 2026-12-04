@@ -25,7 +25,8 @@ namespace lar_content
 RockMuonTaggingTool::RockMuonTaggingTool() :
     m_marginX(5.f), // [cm]
     m_marginY(5.f),
-    m_marginZ(5.f)
+    m_marginZ(5.f),
+    m_minHitsTagRock(30)
 {
 }
 
@@ -112,24 +113,15 @@ void RockMuonTaggingTool::FindAmbiguousPfos(const PfoList &parentCosmicRayPfos, 
     // Filter out left over rock muons in the ambigious Pfos list....
     for (const ParticleFlowObject *const pPfo : parentCosmicRayPfos)
     {
-        // ClusterList clusters3D;
-        // LArPfoHelper::GetThreeDClusterList(pPfo, clusters3D);
-        //
-        // if (!clusters3D.empty() && (clusters3D.front()->GetNCaloHits() < 30))
-        // {
-        //
-        // }
-        if(pPfo->GetParentPfoList().empty()){
-          std::cout << "inside FindAmbiguousPfos and this is a pfo with no parents\n";
-        }else{
-          std::cout << "inside FindAmbiguousPfos and this is a pfo with parents\n";
-        }
 
         const CRCandidate candidate = CRCandidate(this->GetPandora(), pPfo, 0);
         // Note: 0 is a placeholder for pfoSliceId (unused in CheckIfThroughGoing).
         // CRCandidate is used (instead of pfo) because it runs sliding and gives track start/stop.
 
-        const bool is_throughgoing = (candidate.m_canFit) ? this->CheckIfThroughgoing(candidate) : false;
+        ClusterList clusters3D;
+        LArPfoHelper::GetThreeDClusterList(pPfo, clusters3D);
+
+        const bool is_throughgoing = !clusters3D.empty() && clusters3D.front()->GetNCaloHits() >= m_minHitsTagRock && this->CheckIfThroughgoing(candidate);
 
         if (!is_throughgoing)
         {
@@ -172,6 +164,7 @@ StatusCode RockMuonTaggingTool::ReadSettings(const TiXmlHandle xmlHandle)
 {
 
     PANDORA_RETURN_RESULT_IF_AND_IF(STATUS_CODE_SUCCESS, STATUS_CODE_NOT_FOUND, !=, XmlHelper::ReadValue(xmlHandle, "MarginZ", m_marginZ));
+    PANDORA_RETURN_RESULT_IF_AND_IF(STATUS_CODE_SUCCESS, STATUS_CODE_NOT_FOUND, !=, XmlHelper::ReadValue(xmlHandle, "MinHitsTagRock", m_minHitsTagRock));
 
     return CosmicRayTaggingTool::ReadSettings(xmlHandle);
 }
