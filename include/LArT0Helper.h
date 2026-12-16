@@ -41,10 +41,11 @@ public:
      *
      *  @return map t0 <---> hits count
      */
-    static std::map<float, int> GetT0peaksMap(const pandora::CaloHitList &inputCaloHitList, const float ticksWindow = m_ticks2ns);
+    static std::map<float, int> GetT0peaksMap(const pandora::CaloHitList &inputCaloHitList, const float ticksWindow = m_ticksWindow);
 
 private:
     static constexpr float m_ticks2ns = 16.f; ///< ticks to ns conversion
+    static constexpr float m_ticksWindow = 16.f; ///< [ns] minimum time difference to consider two t0s as separate
 
 };
 
